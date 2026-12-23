@@ -53,33 +53,59 @@
           <p class="status" id="status" role="status" aria-live="polite">Mueve una ficha o busca una solución.</p>
         </div>
 
-        <aside class="search-panel panel" id="search-panel" aria-label="Árbol de búsqueda" hidden>
-          <div class="panel-heading search-heading">
-            <div class="search-title">
-              <p class="eyebrow">ÁRBOL DE BÚSQUEDA</p>
-              <div class="search-title-line">
-                <h2>Explorando caminos</h2>
-                <p class="search-result" id="search-result" role="status" aria-live="polite"></p>
+        <aside class="search-panel panel" id="search-panel" aria-label="Destino y árbol de búsqueda">
+          <div class="goal-setup" id="goal-setup">
+            <div class="goal-picker">
+              <div>
+                <p class="eyebrow">CONFIGURACIÓN OBJETIVO</p>
+                <h2>Elige un destino</h2>
+              </div>
+              <label class="goal-select-control" for="goal-select">
+                <span>Destino</span>
+                <select id="goal-select">
+                  <option value="horizontal">Horizontal</option>
+                  <option value="vertical">Vertical</option>
+                  <option value="diagonal">Diagonal</option>
+                  <option value="caracol">Caracol</option>
+                  <option value="espiral">Espiral</option>
+                  <option value="imposible">Imposible</option>
+                </select>
+              </label>
+            </div>
+            <div class="goal-preview" id="goal-preview" role="grid" aria-label="Configuración objetivo Horizontal"></div>
+            <p class="goal-description">
+              Se resolverá la configuración <strong id="selected-goal-name">Horizontal</strong>.
+              <span class="goal-hint" id="goal-hint">Al cambiar el destino, el tablero se mezcla de nuevo para esa configuración.</span>
+            </p>
+          </div>
+          <div class="search-content" id="search-content" hidden>
+            <div class="panel-heading search-heading">
+              <div class="search-title">
+                <p class="eyebrow">ÁRBOL DE BÚSQUEDA</p>
+                <div class="search-title-line">
+                  <h2>Explorando: <span id="search-goal-name">Horizontal</span></h2>
+                  <p class="search-result" id="search-result" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+              <div class="search-heading-meta">
+                <div class="search-stats">
+                  <div><strong id="expanded-count">0</strong><span>expandidos</span></div>
+                  <div><strong id="depth-count">0</strong><span>profundidad</span></div>
+                  <div><strong id="graph-count">0</strong><span>en el grafo</span></div>
+                </div>
+                <span class="live-indicator" id="search-indicator"><i></i> En curso</span>
               </div>
             </div>
-            <div class="search-heading-meta">
-              <div class="search-stats">
-                <div><strong id="expanded-count">0</strong><span>expandidos</span></div>
-                <div><strong id="depth-count">0</strong><span>profundidad</span></div>
-                <div><strong id="graph-count">0</strong><span>en el grafo</span></div>
-              </div>
-              <span class="live-indicator" id="search-indicator"><i></i> En curso</span>
+            <div class="graph-scroll" aria-label="Grafo de estados explorados">
+              <svg id="search-graph" role="img" aria-label="Grafo de búsqueda IDA*"></svg>
             </div>
-          </div>
-          <div class="graph-scroll" aria-label="Grafo de estados explorados">
-            <svg id="search-graph" role="img" aria-label="Grafo de búsqueda IDA*"></svg>
-          </div>
-          <p class="graph-caption">Cada nodo es una posición; las conexiones son movimientos válidos. Se muestran hasta 120 estados y la ruta encontrada.</p>
-          <div class="graph-size-control" role="group" aria-label="Tamaño de los tableros del grafo">
-            <span>Miniaturas</span>
-            <button class="scale-button" id="decrease-graph-scale" type="button" aria-label="Reducir tamaño de miniaturas">−</button>
-            <output id="graph-scale-value" aria-live="polite">1.0× · 100%</output>
-            <button class="scale-button" id="increase-graph-scale" type="button" aria-label="Aumentar tamaño de miniaturas">+</button>
+            <p class="graph-caption">Cada nodo es una posición; las conexiones son movimientos válidos. Se muestran hasta 120 estados y la ruta encontrada.</p>
+            <div class="graph-size-control" role="group" aria-label="Tamaño de los tableros del grafo">
+              <span>Miniaturas</span>
+              <button class="scale-button" id="decrease-graph-scale" type="button" aria-label="Reducir tamaño de miniaturas">−</button>
+              <output id="graph-scale-value" aria-live="polite">1.0× · 100%</output>
+              <button class="scale-button" id="increase-graph-scale" type="button" aria-label="Aumentar tamaño de miniaturas">+</button>
+            </div>
           </div>
         </aside>
       </section>

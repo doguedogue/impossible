@@ -2,19 +2,24 @@ from __future__ import annotations
 
 import argparse
 import json
-import mimetypes
-import re
 import threading
 import uuid
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from puzzle.solver import GOAL, MAX_STEPS, solve, validate_board
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from puzzle.solver import GOALS, MAX_STEPS, solve, validate_board
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 JOBS: dict[str, "SolveJob"] = {}
 JOBS_LOCK = threading.Lock()
+
+app = FastAPI(title="Rompecabezas 15")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class SolveJob:
@@ -43,77 +48,49 @@ class SolveJob:
             return dict(self.data)
 
 
-class PuzzleHandler(BaseHTTPRequestHandler):
-    server_version = "PuzzleServer/1.0"
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
-    def _send_json(self, status: int, data: dict) -> None:
-        body = json.dumps(data).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
 
-    def do_GET(self) -> None:
-        path = self.path.split("?", 1)[0]
-        match = re.fullmatch(r"/api/solve/([a-f0-9-]{36})", path)
-        if match:
-            with JOBS_LOCK:
-                job = JOBS.get(match.group(1))
-            if job is None:
-                self._send_json(404, {"error": "No se encontró esta búsqueda."})
-            else:
-                self._send_json(200, job.snapshot())
-            return
+@app.get("/api/solve/{job_id}")
+def get_solve(job_id: str) -> dict[str, Any]:
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No se encontró esta búsqueda.")
+    return job.snapshot()
 
-        assets = {
-            "/": "index.html",
-            "/static/app.js": "app.js",
-            "/static/styles.css": "styles.css",
-        }
-        filename = assets.get(path)
-        if filename is None:
-            self.send_error(404)
-            return
-        body = (STATIC_DIR / filename).read_bytes()
-        self.send_response(200)
-        self.send_header("Content-Type", mimetypes.guess_type(filename)[0] + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
 
-    def do_POST(self) -> None:
-        if self.path != "/api/solve":
-            self._send_json(404, {"error": "Ruta no encontrada."})
-            return
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < content_length <= 4096:
-                raise ValueError("La solicitud debe contener un JSON de hasta 4 KB.")
-            payload = json.loads(self.rfile.read(content_length))
-            if not isinstance(payload, dict):
-                raise ValueError("El cuerpo debe ser un objeto JSON.")
-            board = validate_board(payload.get("board"))
-            max_steps = payload.get("max_steps", 50)
-            if type(max_steps) is not int or not 0 <= max_steps <= MAX_STEPS:
-                raise ValueError(f"El límite debe ser un entero entre 0 y {MAX_STEPS}.")
-        except (ValueError, UnicodeDecodeError) as error:
-            self._send_json(400, {"error": str(error)})
-            return
+@app.post("/api/solve", status_code=202)
+async def start_solve(request: Request) -> dict[str, str]:
+    try:
+        content_length = int(request.headers.get("content-length", "0"))
+        if not 0 < content_length <= 4096:
+            raise ValueError("La solicitud debe contener un JSON de hasta 4 KB.")
+        payload = json.loads(await request.body())
+        if not isinstance(payload, dict):
+            raise ValueError("El cuerpo debe ser un objeto JSON.")
+        board = validate_board(payload.get("board"))
+        goal_name = payload.get("goal", "horizontal")
+        if not isinstance(goal_name, str) or goal_name not in GOALS:
+            raise ValueError("La configuración objetivo no es válida.")
+        max_steps = payload.get("max_steps", 50)
+        if type(max_steps) is not int or not 0 <= max_steps <= MAX_STEPS:
+            raise ValueError(f"El límite debe ser un entero entre 0 y {MAX_STEPS}.")
+    except (ValueError, UnicodeDecodeError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
-        job_id = str(uuid.uuid4())
-        job = SolveJob(board, max_steps)
-        with JOBS_LOCK:
-            JOBS[job_id] = job
+    job_id = str(uuid.uuid4())
+    job = SolveJob(board, max_steps)
+    with JOBS_LOCK:
+        JOBS[job_id] = job
 
-        def run_search() -> None:
-            job.update(solve(board, max_steps, GOAL, job.update))
+    def run_search() -> None:
+        job.update(solve(board, max_steps, GOALS[goal_name], job.update))
 
-        threading.Thread(target=run_search, daemon=True).start()
-        self._send_json(202, {"job_id": job_id})
-
-    def log_message(self, format: str, *args: Any) -> None:
-        print(f"{self.address_string()} - {format % args}")
+    threading.Thread(target=run_search, daemon=True).start()
+    return {"job_id": job_id}
 
 
 def main() -> None:
@@ -121,14 +98,7 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    server = ThreadingHTTPServer((args.host, args.port), PuzzleHandler)
-    print(f"Abre http://{args.host}:{args.port} para jugar. Ctrl+C para terminar.")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nServidor detenido.")
-    finally:
-        server.server_close()
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

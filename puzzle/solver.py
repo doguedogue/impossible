@@ -16,6 +16,34 @@ START_BOARD: Board = (
     5, 4, 3, 12,
     0, 15, 14, 13,
 )
+GOALS: dict[str, Board] = {
+    "horizontal": GOAL,
+    "vertical": (
+        1, 5, 9, 13,
+        2, 6, 10, 14,
+        3, 7, 11, 15,
+        4, 8, 12, 0,
+    ),
+    "diagonal": (
+        7, 11, 14, 0,
+        4, 8, 12, 15,
+        2, 5, 9, 13,
+        1, 3, 6, 10,
+    ),
+    "caracol": (
+        1, 2, 3, 4,
+        12, 13, 14, 5,
+        11, 0, 15, 6,
+        10, 9, 8, 7,
+    ),
+    "espiral": START_BOARD,
+    "imposible": (
+        15, 14, 13, 12,
+        11, 10, 9, 8,
+        7, 6, 5, 4,
+        3, 2, 1, 0,
+    ),
+}
 
 
 def validate_board(board: object) -> Board:

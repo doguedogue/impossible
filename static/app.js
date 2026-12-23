@@ -6,17 +6,27 @@ const GRAPH_SCALE_MIN = 0.5;
 const GRAPH_SCALE_MAX = 2;
 const GRAPH_SCALE_STEP = 0.1;
 const GOAL_BOARD = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0];
+const GOAL_CONFIGS = {
+  horizontal: { label: "Horizontal", board: GOAL_BOARD },
+  vertical: { label: "Vertical", board: [1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15, 4, 8, 12, 0] },
+  diagonal: { label: "Diagonal", board: [7, 11, 14, 0, 4, 8, 12, 15, 2, 5, 9, 13, 1, 3, 6, 10] },
+  caracol: { label: "Caracol", board: [1, 2, 3, 4, 12, 13, 14, 5, 11, 0, 15, 6, 10, 9, 8, 7] },
+  espiral: { label: "Espiral", board: [7, 8, 9, 10, 6, 1, 2, 11, 5, 4, 3, 12, 0, 15, 14, 13] },
+  imposible: { label: "Imposible", board: [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] },
+};
 const RED_TILES = new Set([1, 3, 6, 8, 9, 11, 14]);
 const PLAY_DELAY_MS = 500;
 
 let graphScale = 1;
 let latestGraphNodes = [];
 let latestGraphPath = [];
+let selectedGoalKey = "horizontal";
+let selectedGoal = GOAL_CONFIGS[selectedGoalKey].board;
 
-function createRandomBoard(previousBoard = null) {
+function createRandomBoard(goal = GOAL_BOARD, previousBoard = null) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const shuffled = [...GOAL_BOARD];
-    let blank = shuffled.length - 1;
+    const shuffled = [...goal];
+    let blank = goal.indexOf(0);
     let previousBlank = -1;
 
     for (let step = 0; step < 28; step += 1) {
@@ -35,24 +45,33 @@ function createRandomBoard(previousBoard = null) {
     }
 
     if (
-      shuffled.some((tile, index) => tile !== GOAL_BOARD[index]) &&
+      shuffled.some((tile, index) => tile !== goal[index]) &&
       (!previousBoard || shuffled.some((tile, index) => tile !== previousBoard[index]))
     ) {
       return shuffled;
     }
   }
 
-  const alternatives = [11, 14].map((index) => {
-    const board = [...GOAL_BOARD];
-    [board[index], board[15]] = [board[15], board[index]];
+  const blank = goal.indexOf(0);
+  const row = Math.floor(blank / BOARD_SIZE);
+  const column = blank % BOARD_SIZE;
+  const neighbors = [
+    row > 0 ? blank - BOARD_SIZE : -1,
+    row < BOARD_SIZE - 1 ? blank + BOARD_SIZE : -1,
+    column > 0 ? blank - 1 : -1,
+    column < BOARD_SIZE - 1 ? blank + 1 : -1,
+  ].filter((index) => index >= 0);
+  const alternatives = neighbors.map((index) => {
+    const board = [...goal];
+    [board[index], board[blank]] = [board[blank], board[index]];
     return board;
   });
   return alternatives.find((candidate) =>
     !previousBoard || candidate.some((tile, index) => tile !== previousBoard[index])
-  );
+  ) || alternatives[0];
 }
 
-let board = createRandomBoard();
+let board = createRandomBoard(selectedGoal);
 let moveCount = 0;
 let busy = false;
 let solution = [];
@@ -63,12 +82,46 @@ const solveButton = document.querySelector("#solve-button");
 const playButton = document.querySelector("#play-button");
 const resetButton = document.querySelector("#reset-button");
 const maxStepsInput = document.querySelector("#max-steps");
-const searchPanel = document.querySelector("#search-panel");
+const goalSetup = document.querySelector("#goal-setup");
+const goalSelect = document.querySelector("#goal-select");
+const goalPreview = document.querySelector("#goal-preview");
+const selectedGoalName = document.querySelector("#selected-goal-name");
+const goalHint = document.querySelector("#goal-hint");
+const searchContent = document.querySelector("#search-content");
 const graphElement = document.querySelector("#search-graph");
 const graphScaleValue = document.querySelector("#graph-scale-value");
 const decreaseGraphScaleButton = document.querySelector("#decrease-graph-scale");
 const increaseGraphScaleButton = document.querySelector("#increase-graph-scale");
 const searchResultElement = document.querySelector("#search-result");
+const searchGoalName = document.querySelector("#search-goal-name");
+
+function renderGoalPreview() {
+  const config = GOAL_CONFIGS[selectedGoalKey];
+  goalPreview.replaceChildren();
+  goalPreview.setAttribute("aria-label", `Configuración objetivo ${config.label}`);
+  selectedGoalName.textContent = config.label;
+  searchGoalName.textContent = config.label;
+  goalHint.textContent = selectedGoalKey === "imposible"
+    ? "El tablero conserva la paridad Horizontal, así que este destino es inalcanzable."
+    : "Al cambiar el destino, el tablero se mezcla de nuevo para esa configuración.";
+
+  config.board.forEach((value) => {
+    const tile = document.createElement("div");
+    tile.className = value === 0
+      ? "goal-tile tile-empty"
+      : `goal-tile ${RED_TILES.has(value) ? "tile-red" : "tile-light"}`;
+    tile.setAttribute("role", "gridcell");
+    tile.setAttribute("aria-label", value === 0 ? "Espacio vacío" : `Ficha ${value}`);
+    if (value !== 0) tile.textContent = String(value);
+    goalPreview.append(tile);
+  });
+}
+
+function apiErrorMessage(data, fallback) {
+  if (typeof data.error === "string") return data.error;
+  if (typeof data.detail === "string") return data.detail;
+  return fallback;
+}
 
 function renderBoard() {
   boardElement.replaceChildren();
@@ -108,10 +161,12 @@ function moveTile(index) {
   moveCount += 1;
   solution = [];
   playButton.disabled = true;
-  searchPanel.hidden = true;
+  searchContent.hidden = true;
+  goalSetup.hidden = false;
+  searchResultElement.textContent = "";
   renderBoard();
-  statusElement.textContent = board.every((value, position) => value === GOAL_BOARD[position])
-    ? "¡Rompecabezas resuelto!"
+  statusElement.textContent = board.every((value, position) => value === selectedGoal[position])
+    ? `¡Configuración ${GOAL_CONFIGS[selectedGoalKey].label} alcanzada!`
     : "Movimiento manual aplicado.";
 }
 
@@ -120,6 +175,7 @@ function setBusy(value) {
   solveButton.disabled = value;
   resetButton.disabled = value;
   maxStepsInput.disabled = value;
+  goalSelect.disabled = value;
   renderBoard();
 }
 
@@ -148,7 +204,7 @@ function drawGraph(nodes, path = []) {
       nodeId = nextId++;
       const distance = state.reduce((sum, tile, position) => {
         if (tile === 0) return sum;
-        const target = tile - 1;
+        const target = selectedGoal.indexOf(tile);
         return sum +
           Math.abs(Math.floor(position / BOARD_SIZE) - Math.floor(target / BOARD_SIZE)) +
           Math.abs(position % BOARD_SIZE - target % BOARD_SIZE);
@@ -272,7 +328,7 @@ function changeGraphScale(amount) {
     Math.min(GRAPH_SCALE_MAX, Math.round((graphScale + amount) * 10) / 10),
   );
   updateGraphScale();
-  if (!searchPanel.hidden && latestGraphNodes.length > 0) {
+  if (!searchContent.hidden && latestGraphNodes.length > 0) {
     drawGraph(latestGraphNodes, latestGraphPath);
   }
 }
@@ -297,27 +353,29 @@ async function solvePuzzle() {
 
   solution = [];
   playButton.disabled = true;
-  searchPanel.hidden = false;
+  goalSetup.hidden = true;
+  searchContent.hidden = false;
+  searchGoalName.textContent = GOAL_CONFIGS[selectedGoalKey].label;
   searchResultElement.textContent = "Buscando…";
   document.querySelector("#search-indicator").classList.remove("complete");
   document.querySelector("#search-indicator").innerHTML = "<i></i> Preparando IDA*";
-  statusElement.textContent = "Preparando la búsqueda óptima IDA*…";
+  statusElement.textContent = `Preparando la búsqueda óptima hacia ${GOAL_CONFIGS[selectedGoalKey].label}…`;
   setBusy(true);
 
   try {
     const response = await fetch("/api/solve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ board, max_steps: maxSteps }),
+      body: JSON.stringify({ board, max_steps: maxSteps, goal: selectedGoalKey }),
     });
     const started = await response.json();
-    if (!response.ok) throw new Error(started.error || "No se pudo iniciar la búsqueda.");
+    if (!response.ok) throw new Error(apiErrorMessage(started, "No se pudo iniciar la búsqueda."));
 
     let result;
     do {
       const poll = await fetch(`/api/solve/${started.job_id}`);
       result = await poll.json();
-      if (!poll.ok) throw new Error(result.error || "No se pudo consultar la búsqueda.");
+      if (!poll.ok) throw new Error(apiErrorMessage(result, "No se pudo consultar la búsqueda."));
       updateSearch(result);
       if (result.status === "running") await new Promise((resolve) => setTimeout(resolve, 100));
     } while (result.status === "running");
@@ -329,16 +387,16 @@ async function solvePuzzle() {
       const steps = result.steps;
       searchResultElement.textContent = `${steps} ${steps === 1 ? "paso" : "pasos"} · óptima`;
       statusElement.textContent = steps > 0
-        ? "Ruta lista. Pulsa Reproducir para verla."
-        : "El tablero ya está resuelto.";
+        ? `Ruta lista hacia ${GOAL_CONFIGS[selectedGoalKey].label}. Pulsa Reproducir para verla.`
+        : `El tablero ya está en la configuración ${GOAL_CONFIGS[selectedGoalKey].label}.`;
       playButton.disabled = steps === 0;
       drawGraph(result.nodes, result.path);
     } else if (result.status === "limit_exceeded") {
       searchResultElement.textContent = `Sin ruta en ${maxSteps} pasos`;
-      statusElement.textContent = `No se encontró solución dentro del límite de ${maxSteps} ${maxSteps === 1 ? "paso" : "pasos"}.`;
+      statusElement.textContent = `No se encontró una ruta hacia ${GOAL_CONFIGS[selectedGoalKey].label} dentro del límite de ${maxSteps} ${maxSteps === 1 ? "paso" : "pasos"}.`;
     } else {
       searchResultElement.textContent = "Sin solución";
-      statusElement.textContent = "Esta posición no tiene solución para el objetivo actual.";
+      statusElement.textContent = `La posición actual no puede alcanzar la configuración ${GOAL_CONFIGS[selectedGoalKey].label}.`;
     }
   } catch (error) {
     searchResultElement.textContent = "Error";
@@ -358,29 +416,55 @@ async function playSolution() {
     board = [...solution[index]];
     moveCount = index;
     renderBoard();
-    statusElement.textContent = `Reproduciendo paso ${index} de ${solution.length - 1}…`;
+    statusElement.textContent = `Reproduciendo paso ${index} de ${solution.length - 1} hacia ${GOAL_CONFIGS[selectedGoalKey].label}…`;
   }
-  statusElement.textContent = "¡Solución reproducida!";
+  statusElement.textContent = `¡Configuración ${GOAL_CONFIGS[selectedGoalKey].label} alcanzada!`;
   setBusy(false);
   playButton.disabled = true;
 }
 
 function resetPuzzle() {
   if (busy) return;
-  board = createRandomBoard(board);
+  const shuffleGoal = selectedGoalKey === "imposible" ? GOAL_BOARD : selectedGoal;
+  board = createRandomBoard(shuffleGoal, board);
   moveCount = 0;
   solution = [];
-  searchPanel.hidden = true;
+  latestGraphNodes = [];
+  latestGraphPath = [];
+  goalSetup.hidden = false;
+  searchContent.hidden = true;
   searchResultElement.textContent = "";
   playButton.disabled = true;
-  statusElement.textContent = "Mueve una ficha o busca una solución.";
+  statusElement.textContent = `Mueve una ficha o busca una solución hacia ${GOAL_CONFIGS[selectedGoalKey].label}.`;
   renderBoard();
+}
+
+function changeGoal() {
+  selectedGoalKey = goalSelect.value;
+  selectedGoal = GOAL_CONFIGS[selectedGoalKey].board;
+  const shuffleGoal = selectedGoalKey === "imposible" ? GOAL_BOARD : selectedGoal;
+  board = createRandomBoard(shuffleGoal, board);
+  moveCount = 0;
+  solution = [];
+  latestGraphNodes = [];
+  latestGraphPath = [];
+  searchResultElement.textContent = "";
+  playButton.disabled = true;
+  goalSetup.hidden = false;
+  searchContent.hidden = true;
+  renderGoalPreview();
+  renderBoard();
+  statusElement.textContent = selectedGoalKey === "imposible"
+    ? "Destino Imposible seleccionado; la posición inicial tiene paridad incompatible."
+    : `Destino ${GOAL_CONFIGS[selectedGoalKey].label} seleccionado; tablero mezclado para ese objetivo.`;
 }
 
 solveButton.addEventListener("click", solvePuzzle);
 playButton.addEventListener("click", playSolution);
 resetButton.addEventListener("click", resetPuzzle);
+goalSelect.addEventListener("change", changeGoal);
 decreaseGraphScaleButton.addEventListener("click", () => changeGraphScale(-GRAPH_SCALE_STEP));
 increaseGraphScaleButton.addEventListener("click", () => changeGraphScale(GRAPH_SCALE_STEP));
 updateGraphScale();
+renderGoalPreview();
 renderBoard();

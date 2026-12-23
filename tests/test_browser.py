@@ -21,7 +21,16 @@ class PuzzleBrowserTests(unittest.TestCase):
             cls.port = sock.getsockname()[1]
         cls.base_url = f"http://127.0.0.1:{cls.port}"
         cls.server = subprocess.Popen(
-            [sys.executable, "-m", "puzzle.server", "--port", str(cls.port)],
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(cls.port),
+            ],
             cwd=ROOT,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -58,6 +67,22 @@ class PuzzleBrowserTests(unittest.TestCase):
 
     def test_four_by_four_board_colors_manual_move_and_solver_playback(self):
         viewport_height = self.page.evaluate("window.innerHeight")
+        self.assertTrue(self.page.locator("#goal-select").is_visible())
+        self.assertEqual(self.page.locator("#goal-select option").count(), 6)
+        self.assertEqual(self.page.locator("#selected-goal-name").inner_text(), "Horizontal")
+        self.assertEqual(self.page.locator("#goal-preview [role='gridcell']").count(), 16)
+        game_panel_box = self.page.locator(".game-panel").bounding_box()
+        goal_select_box = self.page.locator("#goal-select").bounding_box()
+        goal_preview_box = self.page.locator("#goal-preview").bounding_box()
+        self.assertGreater(
+            goal_select_box["x"],
+            game_panel_box["x"] + game_panel_box["width"],
+        )
+        self.assertLessEqual(
+            goal_preview_box["y"] + goal_preview_box["height"],
+            viewport_height,
+        )
+
         intro_box = self.page.locator(".intro").bounding_box()
         title_box = self.page.locator(".intro h1").bounding_box()
         lead_box = self.page.locator(".intro .lead").bounding_box()
@@ -73,8 +98,8 @@ class PuzzleBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#max-steps").get_attribute("max"), "100")
         self.assertEqual(self.page.locator("#max-steps").input_value(), "100")
         self.assertEqual(self.page.locator(".tile").count(), 15)
-        self.assertEqual(self.page.locator(".tile-red").count(), 7)
-        self.assertEqual(self.page.locator(".tile-light").count(), 8)
+        self.assertEqual(self.page.locator(".board .tile-red").count(), 7)
+        self.assertEqual(self.page.locator(".board .tile-light").count(), 8)
 
         initial_board = self.page.locator("#board").evaluate(
             "(board) => Array.from(board.children, (tile) => "
@@ -96,7 +121,9 @@ class PuzzleBrowserTests(unittest.TestCase):
 
         self.page.get_by_role("button", name="Resolver").click()
         expect(self.page.locator("#search-result")).to_contain_text("· óptima", timeout=30000)
-        expect(self.page.locator("#status")).to_have_text("Ruta lista. Pulsa Reproducir para verla.")
+        expect(self.page.locator("#status")).to_have_text(
+            "Ruta lista hacia Horizontal. Pulsa Reproducir para verla."
+        )
         self.assertGreater(int(self.page.locator("#graph-count").inner_text()), 0)
         self.assertEqual(self.page.locator(".node-frame").first.get_attribute("width"), "150")
         self.assertAlmostEqual(
@@ -171,8 +198,45 @@ class PuzzleBrowserTests(unittest.TestCase):
         self.page.locator("#max-steps").fill("0")
         self.page.get_by_role("button", name="Resolver").click()
         self.page.get_by_text(
-            "No se encontró solución dentro del límite de 0 pasos.", exact=True
+            "No se encontró una ruta hacia Horizontal dentro del límite de 0 pasos.",
+            exact=True,
         ).wait_for(timeout=15000)
+
+    def test_selects_configuration_and_reports_impossible_target(self):
+        self.page.locator("#goal-select").select_option("imposible")
+        expect(self.page.locator("#selected-goal-name")).to_have_text("Imposible")
+        expect(self.page.locator("#goal-preview")).to_have_attribute(
+            "aria-label", "Configuración objetivo Imposible"
+        )
+        self.assertGreater(
+            self.page.locator("#goal-preview [role='gridcell']").count(),
+            0,
+        )
+
+        self.page.get_by_role("button", name="Resolver").click()
+
+        expect(self.page.locator("#search-goal-name")).to_have_text("Imposible")
+        expect(self.page.locator("#search-result")).to_have_text("Sin solución")
+        expect(self.page.locator("#status")).to_have_text(
+            "La posición actual no puede alcanzar la configuración Imposible."
+        )
+
+    def test_vertical_target_starts_with_a_nearby_board_and_solves(self):
+        self.page.locator("#goal-select").select_option("vertical")
+        expect(self.page.locator("#step-counter")).to_have_text("0 movimientos")
+        expect(self.page.locator("#status")).to_contain_text(
+            "tablero mezclado para ese objetivo"
+        )
+
+        self.page.get_by_role("button", name="Resolver").click()
+
+        expect(self.page.locator("#status")).to_contain_text(
+            "Ruta lista hacia Vertical", timeout=30000
+        )
+        self.assertLessEqual(
+            int(self.page.locator("#search-result").inner_text().split()[0]),
+            28,
+        )
 
 
 if __name__ == "__main__":

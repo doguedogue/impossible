@@ -13,17 +13,31 @@ Requiere Python 3.10 o posterior.
 python -m puzzle.server
 ```
 
-Abre <http://127.0.0.1:8000>. Cada inicio y reinicio genera una disposición
-aleatoria alcanzable. Puedes mover las fichas adyacentes haciendo clic,
-configurar el máximo de pasos (100 por defecto), pedir una solución y reproducir
-la ruta óptima con una pausa de 0.5 segundos entre movimientos. La vista dividida
-muestra el tablero fijo y hasta 120 estados del grafo de búsqueda, más la ruta
-hallada; el grafo crece hacia abajo y se recorre con scroll vertical, mientras
-que los ramales anchos permiten scroll horizontal. El límite admite valores de
-0 a 100 pasos. El resultado y las métricas aparecen junto al título del grafo,
-cuya zona de exploración es más alta. Los controles `−` y `+` ajustan el tamaño
-de sus miniaturas en incrementos de 0.1× desde 1.0× (100%) e indican el factor
-y el porcentaje.
+Abre <http://127.0.0.1:8000>. Cada inicio, reinicio o cambio de destino genera
+una disposición aleatoria alcanzable en hasta 28 movimientos desde la
+configuración elegida. Puedes mover las fichas adyacentes haciendo clic,
+elegir en el panel derecho el destino Horizontal, Vertical, Diagonal, Caracol,
+Espiral o Imposible, configurar el máximo de pasos (100 por defecto), pedir una
+solución y reproducir la ruta óptima con una pausa de 0.5 segundos entre
+movimientos. La vista dividida muestra el tablero fijo y hasta 120 estados del
+grafo de búsqueda, más la ruta hallada; el grafo crece hacia abajo y se recorre
+con scroll vertical, mientras que los ramales anchos permiten scroll horizontal.
+El límite admite valores de 0 a 100 pasos. El resultado y las métricas indican
+el destino seleccionado. La configuración Imposible se compara contra una
+mezcla Horizontal, que tiene una paridad distinta, por lo que el solver informa
+que no existe ruta. Los controles `−` y `+` ajustan el tamaño de sus miniaturas en incrementos
+de 0.1× desde 1.0× (100%) e indican el factor y el porcentaje.
+
+## Desplegar en FastAPI Cloud
+
+El punto de entrada ASGI está en `main.py` y exporta `app` (`main:app`).
+`requirements.txt` declara FastAPI y Uvicorn. Si el despliegue pide una ruta
+explícita, indica `main.py` o `main:app`, según el campo de configuración.
+Para comprobar localmente el mismo punto de entrada ASGI:
+
+```powershell
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
 
 ## Algoritmo
 

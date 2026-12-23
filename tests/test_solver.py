@@ -2,6 +2,7 @@ import unittest
 
 from puzzle.solver import (
     GOAL,
+    GOALS,
     MAX_STEPS,
     START_BOARD,
     is_solvable,
@@ -63,6 +64,33 @@ class PuzzleSolverTests(unittest.TestCase):
         self.assertTrue(is_solvable(GOAL))
         self.assertTrue(is_solvable(START_BOARD))
         self.assertEqual(manhattan_distance(START_BOARD), 33)
+
+    def test_available_goal_patterns_and_impossible_parity(self):
+        self.assertEqual(
+            set(GOALS),
+            {"horizontal", "vertical", "diagonal", "caracol", "espiral", "imposible"},
+        )
+        for goal in GOALS.values():
+            self.assertEqual(set(goal), set(range(16)))
+        for name, goal in GOALS.items():
+            self.assertEqual(is_solvable(START_BOARD, goal), name != "imposible")
+
+    def test_solves_one_move_from_a_selected_goal(self):
+        goal = GOALS["vertical"]
+        board = list(goal)
+        board[11], board[15] = board[15], board[11]
+
+        result = solve(board, goal=goal)
+
+        self.assertEqual(result["status"], "solved")
+        self.assertEqual(result["steps"], 1)
+        self.assertEqual(result["path"][-1], list(goal))
+
+    def test_rejects_impossible_selected_goal_before_search(self):
+        result = solve(START_BOARD, goal=GOALS["imposible"])
+
+        self.assertEqual(result["status"], "unsolvable")
+        self.assertEqual(result["expanded"], 0)
 
 
 if __name__ == "__main__":
