@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101923">
+    <title>Rompecabezas 15 — IDA*</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Rompecabezas 15, inicio">
+          <span class="brand-mark" aria-hidden="true">15</span>
+          <span>ROMPECABEZAS <b>15</b></span>
+        </a>
+        <span class="topbar-tagline">DESLIZA. PIENSA. RESUELVE.</span>
+        <span class="algorithm-tag"><span></span> BÚSQUEDA IDA*</span>
+      </header>
+
+      <section class="intro">
+        <h1>Un espacio. <span>Un camino a casa.</span></h1>
+        <p class="lead">Mueve las fichas a mano o deja que IDA* encuentre la ruta óptima.</p>
+      </section>
+
+      <section class="workspace" aria-label="Tablero y búsqueda">
+        <div class="game-panel panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">TU TABLERO</p>
+              <h2>Posición actual</h2>
+            </div>
+            <span class="step-counter" id="step-counter">0 movimientos</span>
+          </div>
+          <div class="board-wrap">
+            <div class="board" id="board" role="grid" aria-label="Tablero de rompecabezas"></div>
+          </div>
+          <p class="board-hint">Haz clic en una ficha junto al espacio vacío para moverla.</p>
+          <div class="controls">
+            <label class="limit-control" for="max-steps">
+              <span>Límite de pasos</span>
+              <input id="max-steps" type="number" min="0" max="100" value="100">
+            </label>
+            <button class="button button-primary" id="solve-button" type="button">
+              <span aria-hidden="true">✦</span> Resolver
+            </button>
+            <button class="button button-secondary" id="play-button" type="button" disabled>
+              <span aria-hidden="true">▶</span> Reproducir
+            </button>
+            <button class="button button-quiet" id="reset-button" type="button">Reiniciar</button>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite">Mueve una ficha o busca una solución.</p>
+        </div>
+
+        <aside class="search-panel panel" id="search-panel" aria-label="Árbol de búsqueda" hidden>
+          <div class="panel-heading search-heading">
+            <div class="search-title">
+              <p class="eyebrow">ÁRBOL DE BÚSQUEDA</p>
+              <div class="search-title-line">
+                <h2>Explorando caminos</h2>
+                <p class="search-result" id="search-result" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="search-heading-meta">
+              <div class="search-stats">
+                <div><strong id="expanded-count">0</strong><span>expandidos</span></div>
+                <div><strong id="depth-count">0</strong><span>profundidad</span></div>
+                <div><strong id="graph-count">0</strong><span>en el grafo</span></div>
+              </div>
+              <span class="live-indicator" id="search-indicator"><i></i> En curso</span>
+            </div>
+          </div>
+          <div class="graph-scroll" aria-label="Grafo de estados explorados">
+            <svg id="search-graph" role="img" aria-label="Grafo de búsqueda IDA*"></svg>
+          </div>
+          <p class="graph-caption">Cada nodo es una posición; las conexiones son movimientos válidos. Se muestran hasta 120 estados y la ruta encontrada.</p>
+          <div class="graph-size-control" role="group" aria-label="Tamaño de los tableros del grafo">
+            <span>Miniaturas</span>
+            <button class="scale-button" id="decrease-graph-scale" type="button" aria-label="Reducir tamaño de miniaturas">−</button>
+            <output id="graph-scale-value" aria-live="polite">1.0× · 100%</output>
+            <button class="scale-button" id="increase-graph-scale" type="button" aria-label="Aumentar tamaño de miniaturas">+</button>
+          </div>
+        </aside>
+      </section>
+
+      <footer>
+        <span>Manhattan + conflictos lineales · ruta óptima · máximo configurable</span>
+        <span>@doguedogue</span>
+      </footer>
+    </main>
+  </body>
+</html>
