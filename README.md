@@ -23,16 +23,20 @@ movimientos. La vista dividida muestra el tablero fijo y hasta 120 estados del
 grafo de búsqueda, más la ruta hallada; el grafo crece hacia abajo y se recorre
 con scroll vertical, mientras que los ramales anchos permiten scroll horizontal.
 El límite admite valores de 0 a 100 pasos. El resultado y las métricas indican
-el destino seleccionado. La configuración Imposible se compara contra una
-mezcla Horizontal, que tiene una paridad distinta, por lo que el solver informa
-que no existe ruta. Los controles `−` y `+` ajustan el tamaño de sus miniaturas en incrementos
-de 0.1× desde 1.0× (100%) e indican el factor y el porcentaje.
+el destino seleccionado. Al elegir Imposible, el tablero conserva la paridad de
+una mezcla Horizontal, opuesta a la del destino. El solver detecta esa diferencia
+antes de explorar estados y termina de inmediato con «Sin solución» y 0 estados
+expandidos. No es un bloqueo: Reproducir queda deshabilitado porque no hay una
+ruta, pero puedes elegir otro destino o reiniciar el tablero. Los controles `−`
+y `+` ajustan el tamaño de sus miniaturas en incrementos de 0.1× desde 1.0×
+(100%) e indican el factor y el porcentaje.
 
 ## Desplegar en FastAPI Cloud
 
 El punto de entrada ASGI está en `main.py` y exporta `app` (`main:app`).
-`requirements.txt` declara FastAPI y Uvicorn. Si el despliegue pide una ruta
-explícita, indica `main.py` o `main:app`, según el campo de configuración.
+`requirements.txt` declara `fastapi[standard]`, que incluye el comando `fastapi`
+usado por la plataforma y Uvicorn. Si el despliegue pide una ruta explícita,
+indica `main.py` o `main:app`, según el campo de configuración.
 Para comprobar localmente el mismo punto de entrada ASGI:
 
 ```powershell
